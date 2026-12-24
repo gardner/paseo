@@ -1,4 +1,5 @@
-import { useRef, ReactNode, useCallback, useEffect } from "react";
+import { createSpeechSession } from "@/voice/streaming-speech";
+import { useMemo, useRef, ReactNode, useCallback, useEffect } from "react";
 import { Buffer } from "buffer";
 import { AppState } from "react-native";
 import { isNative } from "@/constants/platform";
@@ -139,6 +140,14 @@ function SessionProviderInternal({ children, serverId, client }: SessionProvider
     client.getLastServerInfoMessage()?.features?.pluginNotifications === true;
   const toast = useToast();
 
+  const speech = useMemo(
+    () =>
+      voiceAudioEngine && voiceRuntime
+        ? createSpeechSession(serverId, client, voiceAudioEngine, voiceRuntime, toast.error)
+        : null,
+    [client, serverId, voiceAudioEngine, voiceRuntime, toast.error],
+  );
+  useEffect(() => () => speech?.clear(), [speech]);
   // Zustand store actions
   const setIsPlayingAudio = useSessionStore((state) => state.setIsPlayingAudio);
   const setAgentStreamTail = useSessionStore((state) => state.setAgentStreamTail);
@@ -218,7 +227,8 @@ function SessionProviderInternal({ children, serverId, client }: SessionProvider
         if (!client) {
           throw new Error(t("common.errors.daemonUnavailable"));
         }
-        await client.setVoiceMode(enabled, agentId);
+        if (speech) await speech.setVoiceMode(enabled, agentId);
+        else await client.setVoiceMode(enabled, agentId);
       },
       sendVoiceAudioChunk: async (audioData, mimeType) => {
         if (!client) {
@@ -243,11 +253,12 @@ function SessionProviderInternal({ children, serverId, client }: SessionProvider
       },
     });
     return () => unregister?.();
-  }, [client, serverId, setIsPlayingAudio, t, voiceRuntime]);
+  }, [client, serverId, setIsPlayingAudio, t, voiceRuntime, speech]);
 
   useEffect(() => {
+    if (!isConnected) speech?.clear();
     voiceRuntime?.updateSessionConnection(serverId, isConnected);
-  }, [isConnected, serverId, voiceRuntime]);
+  }, [isConnected, serverId, voiceRuntime, speech]);
 
   // If the client drops mid-initialization, clear pending flags
   useEffect(() => {
@@ -464,6 +475,12 @@ function SessionProviderInternal({ children, serverId, client }: SessionProvider
       }
 
       const payload: AudioOutputPayload = message.payload;
+      if (payload.playbackId) {
+        await speech!.receive(payload, () =>
+          buildAudioPlaybackSource([{ ...payload, chunkIndex: 0 }]),
+        );
+        return;
+      }
       if (payload.isVoiceMode && voiceRuntime) {
         voiceRuntime.handleAudioOutput(serverId, payload);
         return;
@@ -544,6 +561,7 @@ function SessionProviderInternal({ children, serverId, client }: SessionProvider
 
     const unsubVoiceInputState = client.on("voice_input_state", (message) => {
       if (message.type !== "voice_input_state") return;
+      if (message.payload.isSpeaking) speech?.interrupt();
       voiceRuntime?.onServerSpeechStateChanged(serverId, message.payload.isSpeaking);
     });
 
@@ -591,6 +609,7 @@ function SessionProviderInternal({ children, serverId, client }: SessionProvider
     toast,
     voiceRuntime,
     voiceAudioEngine,
+    speech,
   ]);
 
   useEffect(() => {

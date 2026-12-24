@@ -1,3 +1,4 @@
+import { createPcmQueue } from "./pcm-queue";
 import { parsePcmSampleRate, resampleToPcm16 } from "./pcm";
 import { isElectronRuntime } from "@/desktop/host";
 import type {
@@ -202,6 +203,9 @@ export function createAudioEngine(
   }
 
   return {
+    createPcmQueue: isElectronRuntime()
+      ? undefined
+      : async () => createPcmQueue(await ensurePlaybackContext()),
     async initialize() {
       await ensurePlaybackContext();
     },

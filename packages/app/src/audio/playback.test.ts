@@ -135,3 +135,52 @@ test("ending the voice waiting cue leaves a plugin's active audio playing", asyn
     await runtime.destroy();
   }
 });
+
+import { createPcmQueue } from "./pcm-queue";
+
+test("prebuffers PCM, schedules on one clock and confirms after rendering", async () => {
+  const starts: number[] = [];
+  const sources: Array<() => void> = [];
+  const context = {
+    currentTime: 1,
+    sampleRate: 48000,
+    createBuffer: (_: number, size: number) => ({
+      duration: size / 48000,
+      getChannelData: () => new Float32Array(size),
+    }),
+    createBufferSource() {
+      const node = {
+        connect() {},
+        disconnect() {},
+        start(time: number) {
+          starts.push(time);
+        },
+        stop() {},
+        addEventListener(_: string, listener: () => void) {
+          sources.push(listener);
+        },
+        removeEventListener() {},
+      };
+
+      return node;
+    },
+  } as unknown as AudioContext;
+  const queue = createPcmQueue(context);
+  let played = 0;
+  const frame = new Uint8Array(1920);
+  const first = queue.enqueue(frame, 24000, false).then(() => played++);
+  expect(starts).toHaveLength(0);
+  const second = queue.enqueue(frame, 24000, false);
+  expect(starts).toHaveLength(2);
+  expect(starts[1] - starts[0]).toBeCloseTo(0.04);
+  expect(played).toBe(0);
+  sources[0]();
+  await first;
+  expect(played).toBe(1);
+  queue.stop();
+  await second;
+  const tail = queue.enqueue(frame, 24000, true);
+  expect(starts).toHaveLength(3);
+  sources[2]();
+  await tail;
+});

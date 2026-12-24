@@ -2710,6 +2710,7 @@ export const ptBR: TranslationResources = {
   },
   realtimeVoice: {
     actions: {
+      stopSpeaking: "Parar leitura",
       mute: "Silenciar voz em tempo real",
       unmute: "Ativar voz em tempo real",
       stop: "Parar voz em tempo real e interromper a resposta",

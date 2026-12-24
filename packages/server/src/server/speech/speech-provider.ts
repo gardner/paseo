@@ -64,5 +64,8 @@ export interface SpeechStreamResult {
 }
 
 export interface TextToSpeechProvider {
-  synthesizeSpeech(text: string): Promise<SpeechStreamResult>;
+  synthesizeSpeech(
+    text: string,
+    options?: { signal?: AbortSignal; streamPcm?: boolean },
+  ): Promise<SpeechStreamResult>;
 }

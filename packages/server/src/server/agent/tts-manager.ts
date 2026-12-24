@@ -1,3 +1,4 @@
+import { StreamingSpeech } from "./streaming-speech.js";
 import type pino from "pino";
 import type { Readable } from "node:stream";
 import { v4 as uuidv4 } from "uuid";
@@ -133,6 +134,7 @@ function splitTextForTts(text: string): TtsSegment[] {
  * Handles TTS audio generation and playback confirmation tracking
  */
 export class TTSManager {
+  private streaming?: StreamingSpeech;
   private pendingPlaybacks: Map<string, PendingPlayback> = new Map();
   private readonly recentlyClosedAudioIds: Map<string, number> = new Map();
   private readonly logger: pino.Logger;
@@ -156,13 +158,28 @@ export class TTSManager {
     emitMessage: (msg: SessionOutboundMessage) => void,
     abortSignal: AbortSignal,
     isVoiceMode: boolean,
+    playbackId?: string,
+    presegmented = false,
   ): Promise<void> {
+    if (playbackId) {
+      const provider = this.resolveTts();
+      if (!provider) throw new Error("TTS not configured");
+      if (this.streaming) throw new Error("Speech playback already active");
+      const segments = presegmented ? [text] : splitTextForTts(text).map((segment) => segment.text);
+      const playback = new StreamingSpeech(playbackId, isVoiceMode, emitMessage);
+      this.streaming = playback;
+      try {
+        await playback.play(provider, segments, abortSignal);
+      } finally {
+        if (this.streaming === playback) this.streaming = undefined;
+      }
+      return;
+    }
     const ttsStartMs = Date.now();
     this.logger.info(
       {
         isVoiceMode,
         textLength: text.length,
-        text,
       },
       "TTS input text",
     );
@@ -174,7 +191,6 @@ export class TTSManager {
         segments: segments.map((s) => ({
           index: s.index,
           chars: s.text.length,
-          text: s.text.slice(0, 80),
         })),
       },
       `TTS split into ${segments.length} segment(s)`,
@@ -285,7 +301,7 @@ export class TTSManager {
     }
 
     const synthStart = Date.now();
-    const { stream, format } = await tts.synthesizeSpeech(segment.text);
+    const { stream, format } = await tts.synthesizeSpeech(segment.text, { signal: abortSignal });
     this.logger.info(
       {
         segmentIndex: segment.index,
@@ -470,6 +486,10 @@ export class TTSManager {
    * Resolves the corresponding promise
    */
   public confirmAudioPlayed(chunkId: string): void {
+    if (this.streaming) {
+      this.streaming.confirm(chunkId);
+      return;
+    }
     const [audioId] = chunkId.includes(":") ? chunkId.split(":") : [chunkId];
     const pending = this.pendingPlaybacks.get(audioId);
 
@@ -498,6 +518,8 @@ export class TTSManager {
    * Cancel all pending playbacks (e.g., user interrupted audio)
    */
   public cancelPendingPlaybacks(reason: string): void {
+    this.streaming?.cancel();
+    this.streaming = undefined;
     if (this.pendingPlaybacks.size === 0) {
       return;
     }
@@ -519,6 +541,8 @@ export class TTSManager {
    * Cleanup all pending playbacks
    */
   public cleanup(): void {
+    this.streaming?.cancel();
+    this.streaming = undefined;
     // Reject all pending playbacks
     for (const [audioId, pending] of this.pendingPlaybacks.entries()) {
       pending.reject(new Error("Session closed"));

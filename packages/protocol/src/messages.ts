@@ -1478,6 +1478,8 @@ export const WorkspaceArchiveInspectRequestSchema = z.object({
 
 export const SetVoiceModeMessageSchema = z.object({
   type: z.literal("set_voice_mode"),
+  playbackId: z.string().min(1).optional(),
+  speechAction: z.enum(["stop", "narrate", "disableNarration"]).optional(),
   enabled: z.boolean(),
   agentId: z.string().optional(),
   requestId: z.string().optional(),
@@ -4562,6 +4564,8 @@ export const AssistantChunkMessageSchema = z.object({
 export const AudioOutputMessageSchema = z.object({
   type: z.literal("audio_output"),
   payload: z.object({
+    playbackId: z.string().optional(),
+    playbackStatus: z.enum(["cancelled", "failed", "paused"]).optional(),
     audio: z.string(), // base64 encoded
     format: z.string(),
     id: z.string(),
@@ -4983,6 +4987,7 @@ export const ServerInfoStatusPayloadSchema = z
         binaryChunkingV1: z.boolean().optional(),
         // COMPAT(frameCodecs): added in v0.20.0, keep optional while older daemons omit frame codecs.
         frameCodecs: z.array(z.string().min(1)).optional(),
+        streamingSpeech: z.boolean().optional(),
         workspaceSetupObservation: z.boolean().optional(),
         workspaceSortTimes: z.boolean().optional(),
         // COMPAT(canonicalSubmittedPrompts): added in v0.2.6, remove gate after 2027-01-30.

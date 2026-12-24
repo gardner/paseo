@@ -12,6 +12,7 @@ export interface AudioPlaybackSource {
 }
 
 export interface AudioEngine {
+  createPcmQueue?(): Promise<ReturnType<typeof import("./pcm-queue").createPcmQueue>>;
   initialize(): Promise<void>;
   destroy(): Promise<void>;
 

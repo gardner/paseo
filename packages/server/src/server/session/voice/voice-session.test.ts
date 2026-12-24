@@ -586,3 +586,24 @@ describe("VoiceSession streaming transcription", () => {
     expect(reloads[1]?.toolPolicy).toEqual(ownPolicy);
   });
 });
+
+test("stop speaking cancels streamed audio without interrupting the agent", async () => {
+  const { voiceSession, host, speak } = createVoiceSession({
+    async synthesizeSpeech() {
+      return { format: "pcm", stream: Readable.from([Buffer.alloc(48000)]) };
+    },
+  });
+  const interrupt = vi.fn(async () => {});
+  host.interruptAgentIfRunning = interrupt;
+  await voiceSession.handleSetVoiceMode(true, VOICE_AGENT_ID, undefined, "first");
+  try {
+    const playback = speak({ text: "Still working." });
+    await waitForAudioOutput(host);
+    await voiceSession.handleSetVoiceMode(false, undefined, "stop", "next", "stop");
+    await playback;
+    expect(interrupt).not.toHaveBeenCalled();
+    expect(voiceSession.isActiveForAgent(VOICE_AGENT_ID)).toBe(true);
+  } finally {
+    await voiceSession.cleanup();
+  }
+});
