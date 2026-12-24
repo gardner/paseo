@@ -103,7 +103,13 @@ export class VoiceSessions {
       case "audio_played":
         return voice.handleAudioPlayed(message.id);
       case "set_voice_mode":
-        return voice.handleSetVoiceMode(message.enabled, message.agentId, message.requestId);
+        return voice.handleSetVoiceMode(
+          message.enabled,
+          message.agentId,
+          message.requestId,
+          message.playbackId,
+          message.speechAction,
+        );
       case "dictation_stream_start":
         return voice.handleDictationStreamStart(message);
       case "dictation_stream_chunk":

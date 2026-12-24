@@ -181,6 +181,8 @@ export class VoiceSession {
   private readonly sessionId: string;
   private readonly sttLanguage: string;
 
+  private heldSpeech = new AbortController();
+  private playbackId?: string;
   private abortController: AbortController;
   private closed = false;
   private readonly onIdle: (() => void) | undefined;
@@ -362,12 +364,39 @@ export class VoiceSession {
     return null;
   }
 
+  private handleSpeechAction(action: string, playbackId?: string, requestId?: string) {
+    if (action !== "stop" || !playbackId || !this.playbackId)
+      throw new Error("Speech playback unavailable");
+    this.stopPlayback();
+    this.playbackId = playbackId;
+    if (requestId)
+      this.emit({
+        type: "set_voice_mode_response",
+        payload: {
+          requestId,
+          enabled: this.isVoiceMode,
+          agentId: this.voiceModeAgentId,
+          accepted: true,
+          error: null,
+        },
+      });
+  }
   /**
    * Handle voice mode toggle
    */
-  async handleSetVoiceMode(enabled: boolean, agentId?: string, requestId?: string): Promise<void> {
+  async handleSetVoiceMode(
+    enabled: boolean,
+    agentId?: string,
+    requestId?: string,
+    playbackId?: string,
+    action?: "stop" | "narrate" | "disableNarration",
+  ): Promise<void> {
     const startedAt = Date.now();
     try {
+      if (action) {
+        this.handleSpeechAction(action, playbackId, requestId);
+        return;
+      }
       this.sessionLogger.info(
         { enabled, requestedAgentId: agentId ?? null, requestId: requestId ?? null },
         "set_voice_mode started",
@@ -422,6 +451,7 @@ export class VoiceSession {
           { agentId: this.voiceModeAgentId, elapsedMs: Date.now() - startedAt },
           "set_voice_mode voice turn controller started",
         );
+        this.playbackId = playbackId;
         this.isVoiceMode = !this.closed;
         this.sessionLogger.info(
           {
@@ -546,6 +576,8 @@ export class VoiceSession {
   }
 
   private async disableVoiceModeForActiveAgent(restoreAgentConfig: boolean): Promise<void> {
+    this.stopPlayback();
+    this.playbackId = undefined;
     await this.stopVoiceTurnController();
 
     const agentId = this.voiceModeAgentId;
@@ -1086,22 +1118,26 @@ export class VoiceSession {
         {
           agentId,
           textLength: text.length,
-          preview: text.slice(0, 160),
         },
         "Voice speak tool call received by session handler",
       );
       // The user is talking: play once their turn ends, not over them and not never.
+      const heldSignal = signal
+        ? AbortSignal.any([signal, this.heldSpeech.signal])
+        : this.heldSpeech.signal;
       while (this.userTurn) {
-        if (!(await this.waitForUserTurnEnd(signal))) return;
+        if (!(await this.waitForUserTurnEnd(heldSignal))) return;
       }
       const abortSignal = signal
         ? AbortSignal.any([signal, this.abortController.signal])
         : this.abortController.signal;
+
       await this.ttsManager.generateAndWaitForPlayback(
         text,
         (msg) => this.emit(msg),
         abortSignal,
         true,
+        this.playbackId,
       );
       this.sessionLogger.info(
         { agentId, textLength: text.length },
@@ -1125,6 +1161,13 @@ export class VoiceSession {
     });
   }
 
+  private stopPlayback() {
+    this.heldSpeech.abort();
+    this.heldSpeech = new AbortController();
+    this.createAbortController();
+    this.ttsManager.cancelPendingPlaybacks("stop playback");
+  }
+
   /**
    * Handle abort request from client
    */
@@ -1135,8 +1178,7 @@ export class VoiceSession {
     );
 
     // Later speak calls get a fresh controller, so only playback in flight now is cancelled.
-    this.createAbortController();
-    this.ttsManager.cancelPendingPlaybacks("abort request");
+    this.stopPlayback();
 
     // Voice abort should always interrupt active agent output immediately.
     if (this.isVoiceMode && this.voiceModeAgentId) {

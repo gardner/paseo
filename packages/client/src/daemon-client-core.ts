@@ -5787,10 +5787,19 @@ export class DaemonClientCore {
   // Audio / Voice
   // ============================================================================
 
-  async setVoiceMode(enabled: boolean, agentId?: string): Promise<SetVoiceModePayload> {
+  async setVoiceMode(
+    enabled: boolean,
+    agentId?: string,
+    playbackId?: string,
+    speechAction?: "stop" | "narrate" | "disableNarration",
+  ): Promise<SetVoiceModePayload> {
     const requestId = this.createRequestId();
+    if ((playbackId || speechAction) && !this.hostFeatures()?.streamingSpeech)
+      throw new Error("Update the host to use streaming speech");
     const message = this.codec.parseInbound({
       type: "set_voice_mode",
+      playbackId,
+      speechAction,
       enabled,
       ...(agentId ? { agentId } : {}),
       requestId,

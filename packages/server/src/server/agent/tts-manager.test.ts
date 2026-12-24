@@ -330,3 +330,32 @@ describe("TTSManager playback pipelining", () => {
     await task;
   });
 });
+
+it("bounds large PCM reads, ignores duplicate confirmations and cancels blocked sends", async () => {
+  const manager = new TTSManager("test", pino({ level: "silent" }), {
+    async synthesizeSpeech() {
+      return { format: "pcm", stream: Readable.from([Buffer.alloc(1), Buffer.alloc(239999)]) };
+    },
+  });
+  const abort = new AbortController();
+  const frames: AudioOutputMessage["payload"][] = [];
+  const task = manager.generateAndWaitForPlayback(
+    "Long reply.",
+    (message) => {
+      if (message.type === "audio_output") frames.push(message.payload);
+    },
+    abort.signal,
+    false,
+    "listener",
+  );
+  await vi.waitFor(() => expect(frames).toHaveLength(25));
+  const first = frames[0].id;
+  manager.confirmAudioPlayed(first);
+  manager.confirmAudioPlayed(first);
+  manager.confirmAudioPlayed(first + "-unknown");
+  await vi.waitFor(() => expect(frames).toHaveLength(26));
+  abort.abort();
+  await task;
+  expect(frames.at(-1)?.playbackStatus).toBe("cancelled");
+  expect(frames).toHaveLength(27);
+});

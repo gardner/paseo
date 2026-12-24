@@ -2728,6 +2728,7 @@ export const es: TranslationResources = {
   },
   realtimeVoice: {
     actions: {
+      stopSpeaking: "Detener lectura",
       mute: "Silenciar voz en tiempo real",
       unmute: "Activar voz en tiempo real",
       stop: "Detener la voz en tiempo real e interrumpir el turno.",

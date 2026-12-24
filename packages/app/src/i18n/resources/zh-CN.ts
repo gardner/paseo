@@ -2643,6 +2643,7 @@ export const zhCN: TranslationResources = {
   },
   realtimeVoice: {
     actions: {
+      stopSpeaking: "停止朗读",
       mute: "静音实时语音",
       unmute: "取消静音实时语音",
       stop: "停止实时语音并中断回合",

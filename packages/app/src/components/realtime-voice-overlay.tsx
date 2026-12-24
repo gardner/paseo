@@ -7,7 +7,9 @@ import Mic from "lucide-react-native/icons/mic";
 import MicOff from "lucide-react-native/icons/mic-off";
 import Square from "lucide-react-native/icons/square";
 import { FOOTER_HEIGHT } from "@/constants/layout";
-import { useVoiceTelemetry } from "@/contexts/voice-context";
+import VolumeX from "lucide-react-native/icons/volume-x";
+import { useSpeechControls } from "@/voice/streaming-speech";
+import { useVoiceOptional, useVoiceTelemetry } from "@/contexts/voice-context";
 import { VolumeMeter } from "./volume-meter";
 
 interface RealtimeVoiceOverlayProps {
@@ -28,6 +30,8 @@ export function RealtimeVoiceOverlay({
 }: RealtimeVoiceOverlayProps) {
   const { theme } = useUnistyles();
   const { t } = useTranslation();
+  const voice = useVoiceOptional();
+  const controls = useSpeechControls((state) => state[voice?.activeServerId ?? ""]);
   const { volume, isSpeaking } = useVoiceTelemetry();
   const muteButtonStyle = useMemo(
     () => [
@@ -54,6 +58,16 @@ export function RealtimeVoiceOverlay({
       </View>
 
       <View style={styles.actionsContainer}>
+        {controls && (
+          <Pressable
+            onPress={controls.stop}
+            accessibilityRole="button"
+            accessibilityLabel={t("realtimeVoice.actions.stopSpeaking")}
+            style={muteButtonStyle}
+          >
+            <VolumeX size={theme.iconSize.lg} color={theme.colors.foreground} />
+          </Pressable>
+        )}
         <Pressable
           onPress={onToggleMute}
           disabled={isSwitching}
