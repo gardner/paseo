@@ -10,6 +10,10 @@ type Output = Extract<SessionOutboundMessage, { type: "audio_output" }>["payload
 type Queue = Awaited<ReturnType<NonNullable<AudioEngine["createPcmQueue"]>>>;
 interface Controls {
   stop: () => void;
+  disable: () => void;
+  agentId?: string;
+  paused?: boolean;
+  toggle: (agentId: string) => void;
 }
 export const useSpeechControls = create<Record<string, Controls | undefined>>(() => ({}));
 let sequence = 0;
@@ -21,12 +25,65 @@ export function createSpeechSession(
   report: (message: string) => void,
 ) {
   let queue: Queue | undefined;
+  let focusedAgent: string | null = null;
+  let narrator: string | undefined;
+  let paused = false;
+  let connected = false;
+  function publish() {
+    const available = connected && !!engine.createPcmQueue;
+    useSpeechControls.setState({
+      [serverId]: available ? { stop, disable, agentId: narrator, paused, toggle } : undefined,
+    });
+  }
+  function connect(enabled: boolean) {
+    connected = enabled;
+    if (!enabled) clear();
+    else publish();
+  }
+  function disable() {
+    if (!narrator || !playbackId) return;
+    const id = playbackId;
+    const agent = narrator;
+    clear();
+    void client
+      .setVoiceMode(false, agent, id, "disableNarration")
+      .catch((error) => report(error.message));
+  }
+  async function enable(agentId: string) {
+    if (!connected || !engine.createPcmQueue || (focusedAgent && focusedAgent !== agentId)) return;
+    interrupt();
+    if (narrator !== agentId) disable();
+    const id = String(++sequence);
+    playbackId = id;
+    narrator = agentId;
+    paused = false;
+    publish();
+    try {
+      const pcm = await engine.createPcmQueue();
+      if (playbackId !== id) return;
+      queue = pcm;
+      await client.setVoiceMode(false, agentId, id, "narrate");
+    } catch (error) {
+      if (playbackId === id) {
+        clear();
+        report(error instanceof Error ? error.message : "Speech unavailable");
+      }
+    }
+  }
+  function toggle(agentId: string) {
+    if (narrator === agentId && !paused) disable();
+    else void enable(agentId);
+  }
+  function focus(agentId: string | null) {
+    focusedAgent = agentId;
+    if (narrator && narrator !== agentId) disable();
+  }
   let playbackId: string | undefined;
   let generation = new AbortController();
   let playing = false;
   let pending = 0;
   function finish() {
-    if (playing) runtime.onAssistantAudioFinished(serverId);
+    if (playing && !narrator) runtime.onAssistantAudioFinished(serverId);
     playing = false;
   }
   function interrupt() {
@@ -40,17 +97,24 @@ export function createSpeechSession(
     interrupt();
     playbackId = undefined;
     queue = undefined;
-    useSpeechControls.setState({ [serverId]: undefined });
+    narrator = undefined;
+    paused = false;
+    publish();
   }
   function stop() {
     if (!playbackId) return;
+    if (narrator) {
+      paused = true;
+      publish();
+    }
     interrupt();
     playbackId = String(++sequence);
     void client
-      .setVoiceMode(false, undefined, playbackId, "stop")
+      .setVoiceMode(false, narrator, playbackId, "stop")
       .catch((error) => report(error.message));
   }
   async function setVoiceMode(enabled: boolean, agentId?: string) {
+    disable();
     clear();
     if (
       enabled &&
@@ -59,7 +123,7 @@ export function createSpeechSession(
     ) {
       queue = await engine.createPcmQueue();
       playbackId = String(++sequence);
-      useSpeechControls.setState({ [serverId]: { stop } });
+      publish();
     }
     try {
       await client.setVoiceMode(enabled, agentId, playbackId);
@@ -71,18 +135,28 @@ export function createSpeechSession(
   async function receive(frame: Output, file: () => AudioPlaybackSource) {
     if (!queue || frame.playbackId !== playbackId) return;
     if (frame.playbackStatus) {
+      if (frame.playbackStatus === "paused") {
+        interrupt();
+        paused = true;
+        publish();
+        return;
+      }
       interrupt();
       if (frame.playbackStatus === "failed") report("Speech playback failed");
       return;
     }
     const signal = generation.signal;
-    if (!runtime.shouldPlayVoiceAudio(serverId)) {
+    if (frame.isVoiceMode && !runtime.shouldPlayVoiceAudio(serverId)) {
       await client.audioPlayed(frame.id);
       return;
     }
     if (!playing) {
       playing = true;
-      runtime.onAssistantAudioStarted(serverId);
+      if (frame.isVoiceMode) runtime.onAssistantAudioStarted(serverId);
+      if (paused) {
+        paused = false;
+        publish();
+      }
     }
     pending++;
     try {
@@ -104,5 +178,5 @@ export function createSpeechSession(
       }
     }
   }
-  return { receive, setVoiceMode, clear, interrupt };
+  return { receive, setVoiceMode, connect, focus, interrupt, disable };
 }

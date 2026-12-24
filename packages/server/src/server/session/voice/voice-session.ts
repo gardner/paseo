@@ -23,7 +23,8 @@ import {
 } from "../../voice-config.js";
 import type { VoiceCallerContext, VoiceSpeakHandler } from "../../voice-types.js";
 import type { ManagedAgent } from "../../agent/agent-manager.js";
-import type { AgentSessionConfig } from "../../agent/agent-sdk-types.js";
+import { Narration, type NarrationContext } from "./narration.js";
+import type { AgentSessionConfig, AgentStreamEvent } from "../../agent/agent-sdk-types.js";
 import type { LocalSpeechModelId } from "../../speech/providers/local/models.js";
 import { toResolver, type Resolvable } from "../../speech/provider-resolver.js";
 import type { SpeechReadinessSnapshot, SpeechReadinessState } from "../../speech/speech-runtime.js";
@@ -140,6 +141,7 @@ export interface VoiceSessionHost {
   }): Promise<void>;
   sendSpokenInput(agentId: string, text: string): Promise<void>;
   interruptAgentIfRunning(agentId: string): Promise<void>;
+  narrationContext?(agentId: string): Promise<NarrationContext | null>;
   hasActiveAgentRun(agentId: string | null): boolean;
 }
 
@@ -260,6 +262,7 @@ export class VoiceSession {
 
   get hasDemand(): boolean {
     return (
+      !!this.narration ||
       this.isVoiceMode ||
       this.dictationStreamManager.hasDemand ||
       this.processingPhase !== "idle" ||
@@ -364,11 +367,76 @@ export class VoiceSession {
     return null;
   }
 
-  private handleSpeechAction(action: string, playbackId?: string, requestId?: string) {
-    if (action !== "stop" || !playbackId || !this.playbackId)
-      throw new Error("Speech playback unavailable");
-    this.stopPlayback();
-    this.playbackId = playbackId;
+  private narration?: Narration;
+  onAgentStream(agentId: string, event: AgentStreamEvent, seq?: number) {
+    if (this.narration?.agentId === agentId) this.narration.handle(event, seq);
+  }
+  onRetirement(agentId: string) {
+    if (this.narration?.agentId === agentId) this.narration.stop();
+  }
+  private disableNarration() {
+    if (this.narration) this.narration.stop();
+    else if (!this.isVoiceMode) this.createAbortController();
+    this.narration = undefined;
+  }
+  private async enableNarration(agentId: string) {
+    if (this.isVoiceMode || this.voiceModeAgentId)
+      throw new Error("Exit voice mode before enabling narration");
+    if (!this.ttsManager.available)
+      throw new Error("Configure a speaking provider before enabling narration");
+    this.disableNarration();
+    const signal = this.abortController.signal;
+    const context = this.host.hasActiveAgentRun(agentId)
+      ? await this.host.narrationContext?.(agentId)
+      : null;
+    signal.throwIfAborted();
+    if (this.closed) throw new Error("Voice source is closed");
+    this.narration = new Narration(
+      agentId,
+      (phrase) =>
+        this.ttsManager.generateAndWaitForPlayback(
+          phrase,
+          (message) => this.emit(message),
+          this.abortController.signal,
+          false,
+          this.playbackId,
+          true,
+        ),
+      () =>
+        this.emit({
+          type: "audio_output",
+          payload: {
+            playbackId: this.playbackId,
+            id: uuidv4(),
+            audio: "",
+            format: "pcm",
+            isVoiceMode: false,
+            playbackStatus: "paused",
+          },
+        }),
+      () => this.stopPlayback(),
+      context,
+    );
+  }
+  private async handleSpeechAction(
+    action: string,
+    playbackId?: string,
+    requestId?: string,
+    agentId?: string,
+  ) {
+    if (!playbackId) throw new Error("Speech playback unavailable");
+    if (action === "narrate") {
+      await this.enableNarration(this.parseVoiceTargetAgentId(agentId ?? "", "narration"));
+      this.playbackId = playbackId;
+    } else if (action === "disableNarration") {
+      this.disableNarration();
+      if (!this.isVoiceMode) this.playbackId = undefined;
+    } else {
+      if (!this.playbackId) throw new Error("Speech playback unavailable");
+      if (this.narration) this.narration.stop();
+      else this.stopPlayback();
+      this.playbackId = playbackId;
+    }
     if (requestId)
       this.emit({
         type: "set_voice_mode_response",
@@ -394,7 +462,7 @@ export class VoiceSession {
     const startedAt = Date.now();
     try {
       if (action) {
-        this.handleSpeechAction(action, playbackId, requestId);
+        await this.handleSpeechAction(action, playbackId, requestId, agentId);
         return;
       }
       this.sessionLogger.info(
@@ -402,6 +470,7 @@ export class VoiceSession {
         "set_voice_mode started",
       );
       if (enabled) {
+        this.disableNarration();
         const unavailable = this.resolveVoiceFeatureUnavailableContext("voice_mode");
         if (unavailable) {
           throw new VoiceFeatureUnavailableError(unavailable);
@@ -1364,6 +1433,7 @@ export class VoiceSession {
     if (this.closed) return;
     if (
       msg.type === "audio_output" &&
+      msg.payload.isVoiceMode &&
       (process.env.TTS_DEBUG_AUDIO_DIR || isPaseoDictationDebugEnabled()) &&
       msg.payload.groupId &&
       typeof msg.payload.audio === "string"
@@ -1417,6 +1487,7 @@ export class VoiceSession {
   cancel(): void {
     if (this.closed) return;
     this.closed = true;
+    this.disableNarration();
     this.abortController.abort();
     this.clearSpeechInProgress("session closed", false);
     this.clearBufferTimeout();

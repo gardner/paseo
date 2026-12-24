@@ -2693,6 +2693,10 @@ export const en = {
   },
   realtimeVoice: {
     actions: {
+      narrate: "Read replies aloud",
+      disableNarration: "Turn off narration",
+      resume: "Resume from here",
+      disclosure: "Send new assistant prose to the configured speaking provider for this session?",
       stopSpeaking: "Stop speaking",
       mute: "Mute realtime voice",
       unmute: "Unmute realtime voice",

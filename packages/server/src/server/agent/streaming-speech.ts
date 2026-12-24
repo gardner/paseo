@@ -11,7 +11,7 @@ type Emit = (message: SessionOutboundMessage) => void;
 // One producer per socket. Defer the next HTTP request until the current body has
 // drained, so no unread prefetched response can compete for playback credit.
 export class StreamingSpeech {
-  private readonly outstanding = new Set<string>();
+  private readonly outstanding = new Map<string, ReturnType<typeof setTimeout>>();
   private wake?: () => void;
   private readonly controller = new AbortController();
   private timer?: ReturnType<typeof setTimeout>;
@@ -21,27 +21,29 @@ export class StreamingSpeech {
     private readonly emit: Emit,
   ) {}
   confirm(id: string) {
+    clearTimeout(this.outstanding.get(id));
     if (this.outstanding.delete(id)) this.wake?.();
   }
   cancel() {
     this.controller.abort();
   }
+  private timeout() {
+    return setTimeout(() => this.controller.abort(new Error("Speech playback timed out")), 30000);
+  }
   private armTimeout() {
     clearTimeout(this.timer);
-    this.timer = setTimeout(
-      () => this.controller.abort(new Error("Speech playback timed out")),
-      30000,
-    );
+    this.timer = this.timeout();
   }
   private async waitForCredit(limit: number, signal: AbortSignal) {
     while (this.outstanding.size >= limit) {
       signal.throwIfAborted();
       await new Promise<void>((resolve) => {
-        this.wake = () => {
-          signal.removeEventListener("abort", this.wake!);
+        const wake = () => {
+          signal.removeEventListener("abort", wake);
           resolve();
         };
-        signal.addEventListener("abort", this.wake, { once: true });
+        this.wake = wake;
+        signal.addEventListener("abort", wake, { once: true });
       });
       this.wake = undefined;
     }
@@ -76,6 +78,7 @@ export class StreamingSpeech {
       if (!cancelled) throw error;
     } finally {
       clearTimeout(this.timer);
+      for (const timeout of this.outstanding.values()) clearTimeout(timeout);
       this.outstanding.clear();
     }
   }
@@ -91,7 +94,7 @@ export class StreamingSpeech {
       const send = async (bytes: Buffer, last: boolean) => {
         await this.waitForCredit(FRAMES_PER_SECOND, signal);
         const id = groupId + ":" + index;
-        this.outstanding.add(id);
+        this.outstanding.set(id, this.timeout());
         this.emit({
           type: "audio_output",
           payload: {

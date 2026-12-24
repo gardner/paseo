@@ -1,3 +1,4 @@
+import type { AgentManagerEvent } from "../../agent/agent-manager.js";
 import type { SessionInboundMessage, SessionOutboundMessage } from "../../messages.js";
 import type { OwnedOperation, SessionDelivery } from "../owned-subscriptions/index.js";
 import { VoiceSession, type VoiceSessionOptions } from "./voice-session.js";
@@ -33,6 +34,16 @@ export class VoiceSessions {
     private readonly delivery: SessionDelivery,
     private readonly demandChanged: () => void,
   ) {}
+
+  onAgentEvent(event: AgentManagerEvent) {
+    for (const source of this.sources.values()) {
+      if (source.closing) continue;
+      if (event.type === "agent_stream")
+        source.voice.onAgentStream(event.agentId, event.event, event.seq);
+      else if (event.type === "timeline_retirement" || event.type === "agent_removed")
+        source.voice.onRetirement(event.agentId);
+    }
+  }
 
   get hasDemand(): boolean {
     return [...this.sources.values()].some((source) => !source.closing);

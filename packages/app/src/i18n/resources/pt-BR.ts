@@ -2710,6 +2710,10 @@ export const ptBR: TranslationResources = {
   },
   realtimeVoice: {
     actions: {
+      narrate: "Ler respostas em voz alta",
+      disableNarration: "Desativar narração",
+      resume: "Retomar daqui",
+      disclosure: "Enviar as novas respostas ao provedor de voz configurado nesta sessão?",
       stopSpeaking: "Parar leitura",
       mute: "Silenciar voz em tempo real",
       unmute: "Ativar voz em tempo real",

@@ -1830,6 +1830,15 @@ export class Session {
           },
           interruptAgentIfRunning: (agentId) => this.interruptAgentIfRunning(agentId),
           hasActiveAgentRun: (agentId) => this.hasActiveAgentRun(agentId),
+          narrationContext: async (agentId) => {
+            const tail = await this.agentManager.fetchTimeline(agentId, {
+              direction: "tail",
+              limit: 1,
+            });
+            const row = tail.rows.at(-1);
+            if (!row || row.item.type !== "assistant_message") return null;
+            return { text: row.item.text, messageId: row.item.messageId, seq: row.seqEnd };
+          },
         },
         logger: this.sessionLogger,
         sessionId: this.sessionId,
@@ -2803,6 +2812,7 @@ export class Session {
 
     this.unsubscribeAgentEvents = this.agentManager.subscribe(
       (event) => {
+        this.voiceSessions.onAgentEvent(event);
         if (event.type === "timeline_retirement") {
           this.deliverTimelineRetirement(event, this.rewindInitiators.get(event.agentId)).catch(
             (error) => {
