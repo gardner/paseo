@@ -2694,6 +2694,10 @@ export const ko: TranslationResources = {
   },
   realtimeVoice: {
     actions: {
+      narrate: "답변 읽어주기",
+      disableNarration: "읽어주기 끄기",
+      resume: "여기서 다시 시작",
+      disclosure: "이 세션의 새 답변을 설정된 음성 합성 서비스로 전송할까요?",
       stopSpeaking: "읽기 중지",
       mute: "실시간 음성 음소거",
       unmute: "실시간 음성 음소거 해제",

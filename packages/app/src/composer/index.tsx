@@ -120,6 +120,9 @@ import {
   uploadFileAttachments,
   type AttachmentPersister,
 } from "@/composer/actions";
+import { useSpeechControls } from "@/voice/streaming-speech";
+import { confirmDialog } from "@/utils/confirm-dialog";
+import VolumeX from "lucide-react-native/icons/volume-x";
 import { useVoiceOptional } from "@/contexts/voice-context";
 import { useToast } from "@/contexts/toast-context";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -2035,23 +2038,40 @@ function ComposerContentImpl({
     ],
   );
 
+  const speech = useSpeechControls((state) => state[serverId]);
+  const narrating = !!speech?.agentId && speech.agentId === agentId;
   const showsUsage = mode.showUsage;
   const beforeVoiceContent = useMemo(
-    () =>
-      hasAgent && showsUsage ? (
-        <View style={styles.contextWindowMeterSlot}>
-          <ContextWindowMeter
-            serverId={serverId}
-            agentId={agentId}
-            maxTokens={agentState.contextWindowMaxTokens}
-            usedTokens={agentState.contextWindowUsedTokens}
-            totalCostUsd={agentState.totalCostUsd}
-            sessionMetrics={agentState.sessionMetrics}
-            toolbarRing={TOOLBAR_RINGS[controlSizing]}
+    () => (
+      <>
+        {narrating && (
+          <Button
+            variant="ghost"
+            size="sm"
+            leftIcon={VolumeX}
+            onPress={speech?.stop}
+            accessibilityLabel={t("realtimeVoice.actions.stopSpeaking")}
           />
-        </View>
-      ) : null,
+        )}
+        {hasAgent && showsUsage ? (
+          <View style={styles.contextWindowMeterSlot}>
+            <ContextWindowMeter
+              serverId={serverId}
+              agentId={agentId}
+              maxTokens={agentState.contextWindowMaxTokens}
+              usedTokens={agentState.contextWindowUsedTokens}
+              totalCostUsd={agentState.totalCostUsd}
+              sessionMetrics={agentState.sessionMetrics}
+              toolbarRing={TOOLBAR_RINGS[controlSizing]}
+            />
+          </View>
+        ) : null}
+      </>
+    ),
     [
+      speech,
+      narrating,
+      t,
       hasAgent,
       showsUsage,
       serverId,
@@ -2134,8 +2154,46 @@ function ComposerContentImpl({
         },
       },
     );
+    if (speech && hasAgent && agentId && !voice?.isVoiceMode) {
+      const label = narrating
+        ? t("realtimeVoice.actions.disableNarration")
+        : t("realtimeVoice.actions.narrate");
+      const icon = <ThemedAudioLines size={ICON_SIZE.md} uniProps={iconForegroundMutedMapping} />;
+      if (narrating && speech.paused)
+        items.push({
+          id: "resume-narration",
+          label: t("realtimeVoice.actions.resume"),
+          icon,
+          onSelect: () => speech.toggle(agentId),
+        });
+      items.push({
+        id: "narration",
+        label,
+        icon,
+        onSelect: () => {
+          if (narrating) {
+            speech.disable();
+            return;
+          }
+          void confirmDialog({
+            title: label,
+            message: t("realtimeVoice.actions.disclosure"),
+            confirmLabel: label,
+            cancelLabel: t("common.actions.cancel"),
+          }).then((accepted) => {
+            if (accepted) speech.toggle(agentId);
+            return undefined;
+          });
+        },
+      });
+    }
     return items;
   }, [
+    agentId,
+    hasAgent,
+    narrating,
+    speech,
+    voice?.isVoiceMode,
     forgePresentation,
     handlePasteImage,
     handlePickFile,

@@ -2696,6 +2696,11 @@ export const ar: TranslationResources = {
   },
   realtimeVoice: {
     actions: {
+      narrate: "قراءة الردود بصوت عالٍ",
+      disableNarration: "إيقاف القراءة",
+      resume: "استئناف من هنا",
+      disclosure:
+        "هل تريد إرسال الردود الجديدة في هذه الجلسة إلى مزود تحويل النص إلى كلام الذي حددته؟",
       stopSpeaking: "إيقاف النطق",
       mute: "كتم صوت الوقت الحقيقي",
       unmute: "إلغاء كتم صوت الوقت الحقيقي",

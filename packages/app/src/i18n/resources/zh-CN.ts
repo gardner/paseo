@@ -2643,6 +2643,10 @@ export const zhCN: TranslationResources = {
   },
   realtimeVoice: {
     actions: {
+      narrate: "朗读回复",
+      disableNarration: "关闭朗读",
+      resume: "从这里继续",
+      disclosure: "将本次会话的新回复发送到已配置的语音合成服务吗？",
       stopSpeaking: "停止朗读",
       mute: "静音实时语音",
       unmute: "取消静音实时语音",

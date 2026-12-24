@@ -2695,6 +2695,10 @@ export const ja: TranslationResources = {
   },
   realtimeVoice: {
     actions: {
+      narrate: "返信を読み上げる",
+      disableNarration: "読み上げをオフ",
+      resume: "ここから再開",
+      disclosure: "このセッションの新しい返信を設定済みの音声合成サービスに送信しますか？",
       stopSpeaking: "読み上げを停止",
       mute: "リアルタイム音声をミュート",
       unmute: "リアルタイム音声のミュートを解除",

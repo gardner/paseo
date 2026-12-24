@@ -21,6 +21,14 @@ Voice is local-first. You can run speech recognition and synthesis completely on
 
 Dictation is enabled by default. Voice mode stays off until you turn it on in **Settings → Host → Voice** or set `features.voiceMode.enabled` to `true`.
 
+## Read replies aloud in the browser
+
+Open **+** in an agent’s composer and choose **Read replies aloud**. Confirm that you want to send new assistant prose to the host’s configured speaking provider. If you use a remote provider, that text leaves your host. Narration is off by default and needs no microphone.
+
+Paseo starts at your current position and skips Markdown code blocks, inline code and link destinations. Use **Stop speaking** to silence this turn while the agent continues working. Use **+ → Turn off narration** to silence future replies. If the audio falls behind, choose **+ → Resume from here** to skip ahead.
+
+Switching agents, disconnecting or entering voice mode ends narration. Voice mode uses the agent’s `speak` tool. On a supported browser and host, raw PCM starts playing as the speech provider generates it. **Stop speaking** also works during voice mode and leaves the microphone session open.
+
 ## Local speech
 
 Local speech defaults to `parakeet-tdt-0.6b-v2-int8` for speech-to-text and `kokoro-en-v0_19` (`speakerId: 0`) for text-to-speech.

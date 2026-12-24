@@ -359,3 +359,62 @@ it("bounds large PCM reads, ignores duplicate confirmations and cancels blocked 
   expect(frames.at(-1)?.playbackStatus).toBe("cancelled");
   expect(frames).toHaveLength(27);
 });
+
+it("retires incomplete PCM and allows the next utterance after a stream failure", async () => {
+  let broken = true;
+  const manager = new TTSManager("test", pino({ level: "silent" }), {
+    async synthesizeSpeech() {
+      return { format: "pcm", stream: Readable.from([Buffer.alloc(broken ? 1921 : 1920)]) };
+    },
+  });
+  const seen: string[] = [];
+  const run = () =>
+    manager.generateAndWaitForPlayback(
+      "Test.",
+      (message) => {
+        if (message.type !== "audio_output") return;
+        seen.push(
+          message.payload.playbackStatus ?? (message.payload.isLastChunk ? "last" : "frame"),
+        );
+        manager.confirmAudioPlayed(message.payload.id);
+      },
+      new AbortController().signal,
+      true,
+      "listener",
+    );
+  await expect(run()).rejects.toThrow("Incomplete PCM sample");
+  broken = false;
+  await run();
+  expect(seen).toEqual(["frame", "failed", "last"]);
+});
+
+it("times out missing confirmations even if later frames keep playing", async () => {
+  vi.useFakeTimers();
+  try {
+    const manager = new TTSManager("test", pino({ level: "silent" }), {
+      async synthesizeSpeech() {
+        return { format: "pcm", stream: Readable.from([Buffer.alloc(1920 * 100)]) };
+      },
+    });
+    const ids: string[] = [];
+    const playback = manager.generateAndWaitForPlayback(
+      "Test.",
+      (message) => {
+        if (message.type === "audio_output" && !message.payload.playbackStatus)
+          ids.push(message.payload.id);
+      },
+      new AbortController().signal,
+      true,
+      "id",
+    );
+    const failed = expect(playback).rejects.toThrow(/timed out/);
+    await vi.advanceTimersByTimeAsync(1);
+    for (let index = 1; index <= 30; index++) {
+      manager.confirmAudioPlayed(ids[index]);
+      await vi.advanceTimersByTimeAsync(1000);
+    }
+    await failed;
+  } finally {
+    vi.useRealTimers();
+  }
+}, 2000);

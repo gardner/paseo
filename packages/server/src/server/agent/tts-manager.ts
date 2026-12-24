@@ -134,6 +134,9 @@ function splitTextForTts(text: string): TtsSegment[] {
  * Handles TTS audio generation and playback confirmation tracking
  */
 export class TTSManager {
+  get available() {
+    return !!this.resolveTts();
+  }
   private streaming?: StreamingSpeech;
   private pendingPlaybacks: Map<string, PendingPlayback> = new Map();
   private readonly recentlyClosedAudioIds: Map<string, number> = new Map();

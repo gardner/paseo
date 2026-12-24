@@ -607,3 +607,132 @@ test("stop speaking cancels streamed audio without interrupting the agent", asyn
     await voiceSession.cleanup();
   }
 });
+
+test.each(["codex", "claude", "acp"])(
+  "narrates live %s prose once and strips fragmented Markdown",
+  async (provider) => {
+    const requests: string[] = [];
+    const { voiceSession, host } = createVoiceSession({
+      async synthesizeSpeech(text) {
+        requests.push(text);
+        return { format: "pcm", stream: Readable.from([Buffer.alloc(3840)]) };
+      },
+    });
+    host.emit = (msg) => {
+      if (msg.type === "audio_output") voiceSession.handleAudioPlayed(msg.payload.id);
+    };
+    const send = (text: string) => {
+      for (const char of text)
+        voiceSession.onAgentStream(VOICE_AGENT_ID, {
+          type: "timeline",
+          provider,
+          turnId: "turn",
+          item: { type: "assistant_message", text: char, messageId: "msg" },
+        });
+    };
+    try {
+      send("Earlier history. ");
+      await voiceSession.handleSetVoiceMode(
+        false,
+        VOICE_AGENT_ID,
+        undefined,
+        "listener",
+        "narrate",
+      );
+      send("(clears throat) Version 2.5 is ready. ");
+      await vi.waitFor(() => expect(requests).toEqual(["(clears throat) Version 2.5 is ready."]));
+      send(
+        "I ran `npm run lint` and the [checks](https://private.example) passed.\n```ts\nsecret\n```\nhttps://private.example",
+      );
+      voiceSession.onAgentStream(VOICE_AGENT_ID, {
+        type: "turn_completed",
+        provider,
+        turnId: "turn",
+      });
+      await vi.waitFor(() =>
+        expect(requests).toEqual([
+          "(clears throat) Version 2.5 is ready.",
+          "I ran and the checks passed.",
+        ]),
+      );
+    } finally {
+      await voiceSession.cleanup();
+    }
+  },
+);
+
+test("uses the current Markdown context only to skip older prose and code, then stops for this turn", async () => {
+  const requests: string[] = [];
+  const { voiceSession, host } = createVoiceSession({
+    async synthesizeSpeech(text) {
+      requests.push(text);
+      return { format: "pcm", stream: Readable.from([Buffer.alloc(1920)]) };
+    },
+  });
+  host.hasActiveAgentRun = () => true;
+  host.narrationContext = async () => ({ text: "Earlier.\n```ts\n", messageId: "msg", seq: 10 });
+  host.emit = (message) => {
+    if (message.type === "audio_output") voiceSession.handleAudioPlayed(message.payload.id);
+  };
+  const send = (text: string, seq: number) =>
+    voiceSession.onAgentStream(
+      VOICE_AGENT_ID,
+      {
+        type: "timeline",
+        provider: "codex",
+        turnId: "turn",
+        item: { type: "assistant_message", messageId: "msg", text },
+      },
+      seq,
+    );
+  try {
+    await voiceSession.handleSetVoiceMode(false, VOICE_AGENT_ID, undefined, "id", "narrate");
+    send("secret\n```\nNew prose. ", 11);
+    send("secret\n```\nNew prose. ", 11);
+    await vi.waitFor(() => expect(requests).toEqual(["New prose."]));
+    await voiceSession.handleSetVoiceMode(false, VOICE_AGENT_ID, undefined, "id2", "stop");
+    send("Stay silent. ", 12);
+    voiceSession.onAgentStream(VOICE_AGENT_ID, { type: "turn_completed", provider: "codex" });
+    await settle();
+    expect(requests).toEqual(["New prose."]);
+  } finally {
+    await voiceSession.cleanup();
+  }
+});
+
+test("pauses at a bounded backlog, resumes at the live position and skips retired output", async () => {
+  const requests: string[] = [];
+  const { voiceSession, host } = createVoiceSession({
+    async synthesizeSpeech(text) {
+      requests.push(text);
+      return { format: "pcm", stream: Readable.from([Buffer.alloc(3840)]) };
+    },
+  });
+  const send = (text: string) =>
+    voiceSession.onAgentStream(VOICE_AGENT_ID, {
+      type: "timeline",
+      provider: "codex",
+      item: { type: "assistant_message", messageId: "m", text },
+    });
+  try {
+    await voiceSession.handleSetVoiceMode(false, VOICE_AGENT_ID, undefined, "id", "narrate");
+    send("First. ");
+    await waitForAudioOutput(host);
+    send("Second. Third. Fourth. ");
+    expect(
+      host.emitted.some(
+        (msg) => msg.type === "audio_output" && msg.payload.playbackStatus === "paused",
+      ),
+    ).toBe(true);
+    send("Skipped. ");
+    await voiceSession.handleSetVoiceMode(false, VOICE_AGENT_ID, undefined, "next", "narrate");
+    send("完成了。");
+    await vi.waitFor(() => expect(requests).toEqual(["First.", "完成了。"]));
+    voiceSession.onRetirement(VOICE_AGENT_ID);
+    send("Never read. ");
+    await settle();
+    expect(requests).toHaveLength(2);
+  } finally {
+    await voiceSession.cleanup();
+  }
+});

@@ -2728,6 +2728,10 @@ export const es: TranslationResources = {
   },
   realtimeVoice: {
     actions: {
+      narrate: "Leer respuestas en voz alta",
+      disableNarration: "Desactivar narración",
+      resume: "Reanudar desde aquí",
+      disclosure: "¿Enviar las nuevas respuestas al proveedor de voz configurado para esta sesión?",
       stopSpeaking: "Detener lectura",
       mute: "Silenciar voz en tiempo real",
       unmute: "Activar voz en tiempo real",

@@ -655,3 +655,53 @@ describe("voice runtime", () => {
     unsubscribe();
   });
 });
+
+import { createSpeechSession, useSpeechControls } from "./streaming-speech";
+import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
+
+it("streams narration without voice capture and ignores stale frames after switching agents", async () => {
+  const { runtime, engine } = createRuntime();
+  let finish!: () => void;
+  const enqueue = vi.fn(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const stop = vi.fn(() => finish?.());
+  engine.createPcmQueue = async () => ({ enqueue, stop });
+  const setVoiceMode = vi.fn().mockResolvedValue({});
+  const audioPlayed = vi.fn().mockResolvedValue(undefined);
+  const client = { setVoiceMode, audioPlayed } as unknown as DaemonClient;
+  const session = createSpeechSession("host", client, engine, runtime, vi.fn());
+  session.connect(true);
+  session.focus("agent");
+  useSpeechControls.getState().host?.toggle?.("agent");
+  await vi.waitFor(() => expect(setVoiceMode).toHaveBeenCalledOnce());
+  const playbackId = setVoiceMode.mock.calls[0][2];
+  const frame = {
+    ...createAudioPayload({
+      id: "1",
+      groupId: "g",
+      chunkIndex: 0,
+      isLastChunk: false,
+      isVoiceMode: false,
+    }),
+    playbackId,
+  };
+  const first = session.receive(frame, vi.fn());
+  expect(enqueue).toHaveBeenCalledOnce();
+  expect(audioPlayed).not.toHaveBeenCalled();
+  finish();
+  await first;
+  expect(audioPlayed).toHaveBeenCalledWith("1");
+  const second = session.receive({ ...frame, id: "2", chunkIndex: 1 }, vi.fn());
+  session.focus("other");
+  await second;
+  await session.receive(frame, vi.fn());
+  expect(enqueue).toHaveBeenCalledTimes(2);
+  expect(audioPlayed).toHaveBeenCalledOnce();
+  expect(setVoiceMode).toHaveBeenLastCalledWith(false, "agent", playbackId, "disableNarration");
+  expect(engine.startCapture).not.toHaveBeenCalled();
+  session.connect(false);
+});

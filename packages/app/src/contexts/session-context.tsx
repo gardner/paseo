@@ -147,7 +147,14 @@ function SessionProviderInternal({ children, serverId, client }: SessionProvider
         : null,
     [client, serverId, voiceAudioEngine, voiceRuntime, toast.error],
   );
-  useEffect(() => () => speech?.clear(), [speech]);
+  const streamingSpeech = useHostFeature(serverId, "streamingSpeech");
+  useEffect(() => {
+    speech?.connect(isConnected && streamingSpeech);
+    return () => {
+      speech?.disable();
+      speech?.connect(false);
+    };
+  }, [speech, isConnected, streamingSpeech]);
   // Zustand store actions
   const setIsPlayingAudio = useSessionStore((state) => state.setIsPlayingAudio);
   const setAgentStreamTail = useSessionStore((state) => state.setAgentStreamTail);
@@ -164,6 +171,7 @@ function SessionProviderInternal({ children, serverId, client }: SessionProvider
   const focusedAgentId = useSessionStore(
     (state) => state.sessions[serverId]?.focusedAgentId ?? null,
   );
+  useEffect(() => speech?.focus(focusedAgentId), [speech, focusedAgentId]);
   const focusedTerminalId = useSessionStore(
     (state) => state.sessions[serverId]?.focusedTerminalId ?? null,
   );
@@ -256,7 +264,6 @@ function SessionProviderInternal({ children, serverId, client }: SessionProvider
   }, [client, serverId, setIsPlayingAudio, t, voiceRuntime, speech]);
 
   useEffect(() => {
-    if (!isConnected) speech?.clear();
     voiceRuntime?.updateSessionConnection(serverId, isConnected);
   }, [isConnected, serverId, voiceRuntime, speech]);
 
@@ -469,14 +476,13 @@ function SessionProviderInternal({ children, serverId, client }: SessionProvider
     });
 
     const unsubAudioOutput = client.on("audio_output", async (message) => {
-      if (message.type !== "audio_output") return;
       if (!voiceAudioEngine) {
         return;
       }
 
       const payload: AudioOutputPayload = message.payload;
       if (payload.playbackId) {
-        await speech!.receive(payload, () =>
+        await speech?.receive(payload, () =>
           buildAudioPlaybackSource([{ ...payload, chunkIndex: 0 }]),
         );
         return;
