@@ -2641,6 +2641,27 @@ export const zhCN: TranslationResources = {
       copied: "已复制",
     },
   },
+  liveVoice: {
+    disclosure:
+      "通话使用主机的付费 OpenAI 账户。音频、对话文本、所选智能体的状态和相关聊天片段会发送给 OpenAI。执行命令前请先确认。",
+    select: "最多选择 8 个智能体",
+    enhance: "根据聊天记录优化提示词",
+    preferenceError: "无法保存或加载此偏好设置。",
+    connecting: "正在连接",
+    listening: "正在聆听",
+    working: "正在查询智能体",
+    review: "确认操作",
+    sending: "正在提交",
+    ended: "通话已结束",
+    prompt: "提示词",
+    send: "发送提示词",
+    create: "启动新智能体",
+    cancel: "取消本次运行",
+    mute: "静音",
+    unmute: "取消静音",
+    end: "挂断",
+    start: "开始通话",
+  },
   realtimeVoice: {
     actions: {
       narrate: "朗读回复",

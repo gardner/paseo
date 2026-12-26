@@ -144,6 +144,9 @@ function applyCliFlagOverrides(config: ReturnType<typeof loadConfig>): void {
 async function main() {
   // First, so nothing spawns or copies process.env while Paseo's size is still in it.
   await startThreadpoolAndDropDefaultSize();
+  // The sidecar credential must not be inherited by coding agents and terminals.
+  const liveVoiceKey = process.env.PASEO_LIVE_OPENAI_API_KEY?.trim();
+  delete process.env.PASEO_LIVE_OPENAI_API_KEY;
   const { paseoHome, logger, config } = bootstrapFromEnvironment();
   for (const variable of initializeEnvironmentProxy()) {
     writeWorkerLifecycleLog(paseoHome, "Ignoring invalid or unsupported HTTP proxy variable", {
@@ -388,6 +391,7 @@ async function main() {
         onLifecycleIntent: handleLifecycleIntent,
       },
       logger,
+      { liveVoiceKey },
     );
   } catch (err) {
     logger.fatal({ err }, "Daemon bootstrap failed");

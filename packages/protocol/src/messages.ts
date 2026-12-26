@@ -1476,6 +1476,47 @@ export const WorkspaceArchiveInspectRequestSchema = z.object({
   requestId: z.string(),
 });
 
+const LiveExchangeRequestSchema = z.object({
+  type: z.literal("voice.live.exchange.request"),
+  requestId: z.string(),
+  callId: z.string().min(1).max(128),
+  agentIds: z.array(z.string().min(1).max(256)).min(1).max(8),
+  operation: z.discriminatedUnion("type", [
+    z.object({ type: z.literal("open"), sdp: z.string().min(1).max(65536) }),
+    z.object({
+      type: z.literal("ask"),
+      delegationId: z.string().min(1).max(128),
+      user: z.string().min(1).max(4000),
+      context: z.string().max(5000),
+      enhance: z.boolean().optional(),
+    }),
+    z.object({ type: z.literal("close") }),
+  ]),
+});
+export type LiveExchange = Omit<z.infer<typeof LiveExchangeRequestSchema>, "type" | "requestId">;
+export const LiveResultSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("opened"), sdp: z.string().min(1).max(65536) }),
+  z.object({
+    type: z.literal("answer"),
+    text: z.string().max(600),
+    sources: z.array(z.object({ agentId: z.string(), seq: z.number().int() })).max(24),
+  }),
+  z.object({
+    type: z.literal("proposal"),
+    action: z.enum(["send", "create", "cancel"]),
+    agentId: z.string(),
+    prompt: z.string().max(6000),
+    turnId: z.string().nullable(),
+  }),
+  z.object({ type: z.literal("closed") }),
+  z.object({ type: z.literal("error"), message: z.string() }),
+]);
+export type LiveResult = z.infer<typeof LiveResultSchema>;
+const LiveExchangeResponseSchema = z.object({
+  type: z.literal("voice.live.exchange.response"),
+  payload: z.object({ requestId: z.string(), result: LiveResultSchema }),
+});
+
 export const SetVoiceModeMessageSchema = z.object({
   type: z.literal("set_voice_mode"),
   playbackId: z.string().min(1).optional(),
@@ -2402,6 +2443,7 @@ export const RefreshAgentRequestMessageSchema = z.object({
 
 export const CancelAgentRequestMessageSchema = z.object({
   type: z.literal("cancel_agent_request"),
+  expectedTurnId: z.string().min(1).optional(),
   agentId: z.string(),
   requestId: z.string().optional(),
 });
@@ -4328,6 +4370,7 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   WorkspaceArchiveListRequestSchema,
   WorkspaceArchiveUndoRequestSchema,
   WorkspaceArchiveInspectRequestSchema,
+  LiveExchangeRequestSchema,
   SetVoiceModeMessageSchema,
   SendAgentMessageRequestSchema,
   AgentProviderSwitchRequestSchema,
@@ -4988,6 +5031,7 @@ export const ServerInfoStatusPayloadSchema = z
         // COMPAT(frameCodecs): added in v0.20.0, keep optional while older daemons omit frame codecs.
         frameCodecs: z.array(z.string().min(1)).optional(),
         streamingSpeech: z.boolean().optional(),
+        liveVoice: z.boolean().optional(),
         workspaceSetupObservation: z.boolean().optional(),
         workspaceSortTimes: z.boolean().optional(),
         // COMPAT(canonicalSubmittedPrompts): added in v0.2.6, remove gate after 2027-01-30.
@@ -9012,6 +9056,7 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   WorkspaceMarkUnreadResponseSchema,
   SendAgentMessageResponseMessageSchema,
   AgentProviderSwitchResponseMessageSchema,
+  LiveExchangeResponseSchema,
   SetVoiceModeResponseMessageSchema,
   DaemonGetStatusResponseSchema,
   DaemonTailscaleSetResponseSchema,

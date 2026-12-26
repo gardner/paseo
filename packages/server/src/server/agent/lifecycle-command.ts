@@ -13,7 +13,7 @@ export type LifecycleAgentSnapshot = Pick<ManagedAgent, "id" | "cwd" | "lifecycl
 export interface LifecycleAgentManager {
   getAgent(agentId: string): LifecycleAgentSnapshot | null;
   hasInFlightRun(agentId: string): boolean;
-  cancelAgentRun(agentId: string): Promise<AgentRunCancellationResult>;
+  cancelAgentRun(agentId: string, expectedTurnId?: string): Promise<AgentRunCancellationResult>;
   stopPendingResume(agentId: string): Promise<void>;
   archiveAgentForClient(
     agentId: string,
@@ -50,8 +50,15 @@ export interface AgentLifecycleCommandDependencies {
 export async function cancelAgentRunCommand(
   dependencies: AgentLifecycleCommandDependencies,
   agentId: string,
+  expectedTurnId?: string,
 ): Promise<{ cancelled: boolean }> {
   const { agentManager, agentStorage, logger } = dependencies;
+  // A reviewed stop only applies to a running turn. A pending resume may be different work.
+  if (expectedTurnId !== undefined) {
+    const result = await agentManager.cancelAgentRun(agentId, expectedTurnId);
+    if (result.status !== "settled") throw new AgentRunCancellationError(agentId, "stop");
+    return { cancelled: true };
+  }
   await agentManager.stopPendingResume(agentId);
   const agent = agentManager.getAgent(agentId);
   if (!agent) {

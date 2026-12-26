@@ -168,6 +168,8 @@ import type {
   KillTerminalResponse,
   CaptureTerminalResponse,
   TerminalInput,
+  LiveExchange,
+  LiveResult,
   SessionInboundMessage,
   SessionOutboundMessage,
   SendAgentMessageRequest,
@@ -5445,10 +5447,13 @@ export class DaemonClientCore {
     return payload;
   }
 
-  async cancelAgent(agentId: string): Promise<void> {
+  async cancelAgent(agentId: string, expectedTurnId?: string): Promise<void> {
+    if (expectedTurnId !== undefined && !this.hostFeatures()?.liveVoice)
+      throw new Error("This host cannot cancel a specific turn.");
     const requestId = this.createRequestId();
     const message = this.codec.parseInbound({
       type: "cancel_agent_request",
+      expectedTurnId,
       agentId,
       requestId,
     });
@@ -5786,6 +5791,27 @@ export class DaemonClientCore {
   // ============================================================================
   // Audio / Voice
   // ============================================================================
+
+  async exchangeLiveVoice(input: LiveExchange): Promise<LiveResult> {
+    if (!this.hostFeatures()?.liveVoice) throw new Error("GPT-Live is unavailable on this host");
+    const requestId = this.createRequestId();
+    const result = await this.sendRequest({
+      requestId,
+      timeout: 65000,
+      options: { skipQueue: true },
+      message: this.codec.parseInbound({
+        ...input,
+        type: "voice.live.exchange.request",
+        requestId,
+      }),
+      select: (msg) =>
+        msg.type === "voice.live.exchange.response" && msg.payload.requestId === requestId
+          ? msg.payload.result
+          : null,
+    });
+    if (result.type === "error") throw new Error(result.message);
+    return result;
+  }
 
   async setVoiceMode(
     enabled: boolean,

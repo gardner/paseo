@@ -121,6 +121,7 @@ import {
   type AttachmentPersister,
 } from "@/composer/actions";
 import { useSpeechControls } from "@/voice/streaming-speech";
+import { openLivePanel } from "@/voice/live/panel";
 import { confirmDialog } from "@/utils/confirm-dialog";
 import VolumeX from "lucide-react-native/icons/volume-x";
 import { useVoiceOptional } from "@/contexts/voice-context";
@@ -973,6 +974,7 @@ function ComposerContentImpl({
   const isTargetShown = useCommittedKeyGuard(targetKey);
   const [sendError, setSendError] = useKeyedState<string | null>(targetKey, null);
   const client = useHostRuntimeClient(serverId);
+  const liveVoice = useHostFeature(serverId, "liveVoice");
   const isConnected = useHostRuntimeIsConnected(serverId);
   const agentDirectoryStatus = useHostRuntimeAgentDirectoryStatus(serverId);
   const toast = useToast();
@@ -2148,6 +2150,24 @@ function ComposerContentImpl({
         },
       },
     );
+    if (
+      liveVoice &&
+      hasAgent &&
+      agentId &&
+      !voice?.isVoiceMode &&
+      !isVoiceSwitching &&
+      isConnected
+    ) {
+      items.push({
+        id: "gpt-live",
+        label: "GPT-Live",
+        icon: <ThemedAudioLines size={ICON_SIZE.md} uniProps={iconForegroundMutedMapping} />,
+        onSelect: () => {
+          messageInputRef.current?.runKeyboardAction("dictation-cancel");
+          openLivePanel({ serverId, agentId });
+        },
+      });
+    }
     if (speech && hasAgent && agentId && !voice?.isVoiceMode) {
       const label = narrating
         ? t("realtimeVoice.actions.disableNarration")
@@ -2186,6 +2206,10 @@ function ComposerContentImpl({
     agentId,
     hasAgent,
     narrating,
+    liveVoice,
+    serverId,
+    isConnected,
+    isVoiceSwitching,
     speech,
     voice?.isVoiceMode,
     forgePresentation,

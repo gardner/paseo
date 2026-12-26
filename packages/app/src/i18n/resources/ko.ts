@@ -2692,6 +2692,27 @@ export const ko: TranslationResources = {
       copied: "복사됨",
     },
   },
+  liveVoice: {
+    disclosure:
+      "통화는 호스트의 유료 OpenAI 계정을 사용합니다. 오디오, 대화 텍스트, 선택한 에이전트 상태 및 관련 채팅 발췌문이 OpenAI에 전송됩니다. 실행 전에 명령을 검토하세요.",
+    select: "에이전트 최대 8개 선택",
+    enhance: "채팅 기록으로 프롬프트 개선",
+    preferenceError: "이 설정을 저장하거나 불러올 수 없습니다.",
+    connecting: "연결 중",
+    listening: "듣는 중",
+    working: "에이전트 확인 중",
+    review: "작업 검토",
+    sending: "전송 중",
+    ended: "통화 종료됨",
+    prompt: "프롬프트",
+    send: "프롬프트 보내기",
+    create: "새 에이전트 시작",
+    cancel: "이 실행 취소",
+    mute: "음소거",
+    unmute: "음소거 해제",
+    end: "통화 종료",
+    start: "통화 시작",
+  },
   realtimeVoice: {
     actions: {
       narrate: "답변 읽어주기",

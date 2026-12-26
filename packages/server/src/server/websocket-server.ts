@@ -355,6 +355,7 @@ interface WebSocketConnectionIdentity {
 }
 
 interface WebSocketServerConfig {
+  liveVoiceKey?: string;
   allowedOrigins?: Set<string>;
   hostnames?: HostnamesConfig;
   getAllowedOrigins?: () => Set<string>;
@@ -967,6 +968,7 @@ export class VoiceAssistantWebSocketServer {
   private readonly hostLabel: string;
   private readonly daemonVersion: string;
   private readonly daemonRuntimeConfig: DaemonRuntimeConfig | undefined;
+  private readonly liveVoiceKey?: string;
   private readonly agentManager: AgentManager;
   private readonly agentStorage: AgentStorage;
   public readonly messageReceipts: MessageReceipts;
@@ -1132,6 +1134,7 @@ export class VoiceAssistantWebSocketServer {
     projectIconStore?: ProjectIconStore,
   ) {
     this.logger = logger.child({ module: "websocket-server" });
+    this.liveVoiceKey = wsConfig.liveVoiceKey;
     this.workspaceFileObserver = wsConfig.workspaceFileObserver;
     this.projectConfigStore = wsConfig.projectConfigStore;
     this.workspaceSetupRuntime = workspaceSetupRuntime;
@@ -2518,6 +2521,7 @@ export class VoiceAssistantWebSocketServer {
       pushNotifications: this.pushNotifications,
       paseoHome: this.paseoHome,
       worktreesRoot: this.worktreesRoot,
+      liveVoiceKey: this.liveVoiceKey,
       agentManager: this.agentManager,
       agentStorage: this.agentStorage,
       messageReceipts: this.messageReceipts,
@@ -3745,6 +3749,7 @@ export class VoiceAssistantWebSocketServer {
         // COMPAT(workspaceSetupRun): added in v0.7.3, remove gate after 2027-09-02.
         workspaceSetupRun: true,
         streamingSpeech: true,
+        liveVoice: session.supportsLiveVoice(),
         workspaceSetupObservation: true,
         workspaceSortTimes: true,
         // COMPAT(providersSnapshot): keep optional until all clients rely on snapshot flow.

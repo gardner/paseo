@@ -23196,3 +23196,22 @@ test("error attention first raised by a rename's state update is stored", async 
     attentionReason: "error",
   });
 });
+
+test("a reviewed cancellation cannot interrupt a different turn", async () => {
+  const fixture = await createControlledInterruptFixture({
+    name: "reviewed-cancel",
+    agentId: "00000000-0000-4000-8000-000000000403",
+    turnId: "new-turn",
+    interrupt: async () => {},
+  });
+  try {
+    await fixture.startForegroundRun();
+    expect(await fixture.manager.cancelAgentRun(fixture.agentId, "old-turn")).toEqual({
+      status: "refused",
+    });
+    expect(fixture.session.interruptCalled).toBe(false);
+    expect(fixture.manager.getAgent(fixture.agentId)?.lifecycle).toBe("running");
+  } finally {
+    await fixture.cleanup();
+  }
+});

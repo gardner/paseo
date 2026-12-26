@@ -274,6 +274,7 @@ import {
 import { wrapSpokenInput } from "./voice-config.js";
 import { ProjectIconReader, ProjectIconStore } from "../utils/project-custom-icon.js";
 import { VoiceSessions } from "./session/voice/index.js";
+import { LiveCalls } from "./session/live/index.js";
 import { CheckoutSession } from "./session/checkout/checkout-session.js";
 import { createWorkspaceGitObserverService } from "./session/workspace-git-observer/workspace-git-observer-service.js";
 import {
@@ -633,6 +634,7 @@ function resolveAgentProjector({
 }
 
 export interface SessionOptions {
+  liveVoiceKey?: string;
   accessService?: AccessService;
   getAccessCallerContext?: () => Omit<AccessCallerContext, "permissions">;
   getAuditOrigin?: () => PluginCallOrigin;
@@ -1137,6 +1139,7 @@ export class Session {
   private readonly workspaceObservation: WorkspaceObservationCoordinator;
   private readonly workspaceDirectory: WorkspaceDirectory;
   private readonly voiceSessions: VoiceSessions;
+  private readonly liveCalls: LiveCalls;
   private readonly checkoutSession: CheckoutSession;
   private readonly diffSession: DiffSession;
   private readonly scheduleSession: ScheduleSession;
@@ -1803,6 +1806,19 @@ export class Session {
       buildWorkspaceDescriptor: (input) => this.buildWorkspaceDescriptor(input),
     });
 
+    this.liveCalls = new LiveCalls({
+      key: options.liveVoiceKey,
+      delivery: this.delivery,
+      agent: async (id) => {
+        if (
+          !this.supportsLiveVoice() ||
+          (this.authorization.hasScope() && !(await this.scopeResolver.allowsAgentId(id)))
+        )
+          return null;
+        return this.getAgentPayloadById(id);
+      },
+      page: (id, pageOptions) => this.agentManager.fetchTimeline(id, pageOptions),
+    });
     this.voiceSessions = new VoiceSessions(
       {
         host: {
@@ -3541,6 +3557,14 @@ export class Session {
     this.pluginRuntime.emit("access.denied.after", event, { account, origin });
   }
 
+  public supportsLiveVoice(): boolean {
+    return (
+      this.liveCalls.configured &&
+      this.allowsPermission("workspace.read") &&
+      this.allowsPermission("workspace.write")
+    );
+  }
+
   public getPermissions(): DaemonPermission[] {
     return this.authorization.listPermissions();
   }
@@ -4213,6 +4237,14 @@ export class Session {
 
   private dispatchVoiceAndControlMessage(msg: SessionInboundMessage): Promise<void> | undefined {
     switch (msg.type) {
+      case "voice.live.exchange.request":
+        return this.liveCalls.exchange(msg).then((result) => {
+          this.emit({
+            type: "voice.live.exchange.response",
+            payload: { requestId: msg.requestId, result },
+          });
+          return undefined;
+        });
       case "voice_audio_chunk":
       case "abort_request":
       case "audio_played":
@@ -4415,7 +4447,7 @@ export class Session {
       case "refresh_agent_request":
         return this.handleRefreshAgentRequest(msg);
       case "cancel_agent_request":
-        return this.handleCancelAgentRequest(msg.agentId, msg.requestId);
+        return this.handleCancelAgentRequest(msg.agentId, msg.requestId, msg.expectedTurnId);
       case "agent_permission_response":
         return this.handleAgentPermissionResponse(msg.agentId, msg.requestId, msg.response);
       case "clear_agent_attention":
@@ -6884,7 +6916,11 @@ export class Session {
     return { snapshot, reconciled };
   }
 
-  private async handleCancelAgentRequest(agentId: string, requestId?: string): Promise<void> {
+  private async handleCancelAgentRequest(
+    agentId: string,
+    requestId?: string,
+    expectedTurnId?: string,
+  ): Promise<void> {
     this.sessionLogger.info({ agentId }, `Cancel request received for agent ${agentId}`);
 
     try {
@@ -6895,6 +6931,7 @@ export class Session {
           logger: this.sessionLogger,
         },
         agentId,
+        expectedTurnId,
       );
       if (requestId) {
         const agent = this.agentManager.getAgent(agentId);

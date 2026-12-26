@@ -7109,7 +7109,19 @@ export class AgentManager {
   }
 
   /** Stop the running turn. Nothing replaces it, so `onStop` listeners hear about it first. */
-  cancelAgentRun(agentId: string): Promise<AgentRunCancellationResult> {
+  cancelAgentRun(agentId: string, expectedTurnId?: string): Promise<AgentRunCancellationResult> {
+    if (expectedTurnId !== undefined) {
+      return this.runForegroundMutation(agentId, () => {
+        const target = this.agents.get(agentId);
+        if (
+          !target?.session ||
+          target.activeTurnId !== expectedTurnId ||
+          this.activeStopCancellations.has(agentId)
+        )
+          return Promise.resolve<AgentRunCancellationResult>({ status: "refused" });
+        return this.cancelAgentRunNow({ agentId, cause: "stop" });
+      });
+    }
     return this.cancelRun(agentId, "stop");
   }
 
