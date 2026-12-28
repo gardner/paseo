@@ -2691,6 +2691,27 @@ export const en = {
       copied: "Copied",
     },
   },
+  liveVoice: {
+    disclosure:
+      "Calls use your host’s paid OpenAI account. OpenAI receives audio, conversation text, selected agent status and relevant chat excerpts. Review commands before they run.",
+    select: "Choose up to 8 agents",
+    enhance: "Draft better prompts from chat history",
+    preferenceError: "Couldn’t save or load this preference.",
+    connecting: "Connecting",
+    listening: "Listening",
+    working: "Checking agents",
+    review: "Review action",
+    sending: "Submitting",
+    ended: "Call ended",
+    prompt: "Prompt",
+    send: "Send prompt",
+    create: "Start new agent",
+    cancel: "Cancel this run",
+    mute: "Mute",
+    unmute: "Unmute",
+    end: "End call",
+    start: "Start call",
+  },
   realtimeVoice: {
     actions: {
       narrate: "Read replies aloud",

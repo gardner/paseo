@@ -180,7 +180,11 @@ module.exports = ({ config } = {}) => {
       softwareKeyboardLayoutMode: "resize",
       // Allow HTTP connections for local network hosts (required for release builds)
       usesCleartextTraffic: true,
-      permissions: buildProfile.androidPermissions,
+      permissions: [
+        ...buildProfile.androidPermissions,
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.CHANGE_NETWORK_STATE",
+      ],
       package: variant.packageId,
       ...(appConfigVersion.native?.androidVersionCode != null
         ? { versionCode: appConfigVersion.native.androidVersionCode }

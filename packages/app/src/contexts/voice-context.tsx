@@ -19,6 +19,7 @@ import {
   type VoiceRuntimeTelemetrySnapshot,
 } from "@/voice/voice-runtime";
 import { loadThinkingCue } from "@/voice/thinking-cue";
+import { LivePanel } from "@/voice/live/panel";
 
 interface VoiceContextValue extends VoiceRuntimeSnapshot {
   startVoice: (serverId: string, agentId: string) => Promise<void>;
@@ -166,7 +167,10 @@ export function VoiceProvider({ children }: VoiceProviderProps) {
 
   return (
     <VoiceAudioEngineContext.Provider value={engine}>
-      <VoiceRuntimeContext.Provider value={runtime}>{children}</VoiceRuntimeContext.Provider>
+      <VoiceRuntimeContext.Provider value={runtime}>
+        {children}
+        <LivePanel />
+      </VoiceRuntimeContext.Provider>
     </VoiceAudioEngineContext.Provider>
   );
 }

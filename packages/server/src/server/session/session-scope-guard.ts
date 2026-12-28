@@ -689,6 +689,10 @@ export const INBOUND_SCOPE_CHECKERS: {
   "speech.local_models.list.request": "unrestricted",
   "speech.local_models.download.request": "unrestricted",
   "speech.local_models.delete.request": "unrestricted",
+  "voice.live.exchange.request": (msg, ctx) =>
+    msg.operation.type === "close"
+      ? ALLOW
+      : checkAllIds(msg.agentIds, (id) => ctx.allowsAgentId(id), "Agent"),
   set_voice_mode: loc,
   shutdown_server_request: "unrestricted",
   start_workspace_script_request: loc,
@@ -1199,6 +1203,7 @@ const OUTBOUND_FILTERS: {
   set_agent_model_response: "unrestricted",
   set_agent_thinking_response: "unrestricted",
   set_daemon_config_response: "unrestricted",
+  "voice.live.exchange.response": "unrestricted",
   set_voice_mode_response: "unrestricted",
   "speech.local_models.delete.response": "unrestricted",
   "speech.local_models.download.response": "unrestricted",

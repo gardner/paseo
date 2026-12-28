@@ -2,6 +2,8 @@
 
 Implementation proposal for Paseo, based on `a104cda`. Ship the two changes independently.
 
+For a voice conversation that coordinates several coding agents, see the [GPT-Live sidecar](gpt-live-sidecar.md).
+
 1. **Stream audio from an existing `speak` call.** Start playback while the speech provider is still generating the first sentence. Preserve the tool's promise to wait for playback.
 2. **Offer live narration of ordinary assistant replies.** Let a listener hear the first complete thought while Codex, Claude Code or Antigravity (Agy) continues writing. Keep narration off by default.
 

@@ -2708,6 +2708,27 @@ export const ptBR: TranslationResources = {
       copied: "Copiado",
     },
   },
+  liveVoice: {
+    disclosure:
+      "As chamadas usam a conta paga da OpenAI do host. A OpenAI recebe áudio, texto, estado dos agentes selecionados e trechos relevantes das conversas. Revise os comandos antes da execução.",
+    select: "Selecione até 8 agentes",
+    enhance: "Melhorar instruções com o histórico",
+    preferenceError: "Não foi possível salvar ou carregar esta preferência.",
+    connecting: "Conectando",
+    listening: "Ouvindo",
+    working: "Consultando agentes",
+    review: "Revisar ação",
+    sending: "Enviando",
+    ended: "Chamada encerrada",
+    prompt: "Instrução",
+    send: "Enviar instrução",
+    create: "Iniciar novo agente",
+    cancel: "Cancelar execução",
+    mute: "Silenciar",
+    unmute: "Ativar microfone",
+    end: "Encerrar",
+    start: "Iniciar chamada",
+  },
   realtimeVoice: {
     actions: {
       narrate: "Ler respostas em voz alta",

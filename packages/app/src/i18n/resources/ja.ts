@@ -2693,6 +2693,27 @@ export const ja: TranslationResources = {
       copied: "コピーしました",
     },
   },
+  liveVoice: {
+    disclosure:
+      "通話にはホストの有料 OpenAI アカウントを使います。音声、会話テキスト、選択したエージェントの状態と関連する履歴の抜粋を OpenAI に送ります。実行前に操作を確認してください。",
+    select: "エージェントを最大8件選択",
+    enhance: "会話履歴でプロンプトを改善",
+    preferenceError: "設定の読み込みまたは保存ができませんでした。",
+    connecting: "接続中",
+    listening: "聞き取り中",
+    working: "エージェントを確認中",
+    review: "操作を確認",
+    sending: "送信中",
+    ended: "通話終了",
+    prompt: "プロンプト",
+    send: "プロンプトを送信",
+    create: "新規エージェントを起動",
+    cancel: "この実行をキャンセル",
+    mute: "ミュート",
+    unmute: "ミュート解除",
+    end: "通話を終了",
+    start: "通話を開始",
+  },
   realtimeVoice: {
     actions: {
       narrate: "返信を読み上げる",

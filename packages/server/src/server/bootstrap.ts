@@ -500,6 +500,7 @@ export interface PaseoDaemon {
 }
 
 export interface PaseoDaemonDependencies {
+  liveVoiceKey?: string;
   authenticationOptions?: ConstructorParameters<
     typeof import("./authentication/index.js").AuthenticationService
   >[0];
@@ -2410,6 +2411,7 @@ async function assemblePaseoDaemon({
               daemonConfigStore,
               mcpBaseUrl,
               {
+                liveVoiceKey: dependencies.liveVoiceKey,
                 getAllowedOrigins: () => allowedOrigins,
                 getHostnames: () => configuredHostnames,
                 daemonStatusRpc: dependencies.serverFeatureOverrides?.daemonStatusRpc,

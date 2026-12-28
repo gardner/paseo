@@ -2726,6 +2726,27 @@ export const es: TranslationResources = {
       copied: "Copiado",
     },
   },
+  liveVoice: {
+    disclosure:
+      "Las llamadas usan la cuenta de pago de OpenAI del servidor. OpenAI recibe audio, texto, estado de los agentes seleccionados y fragmentos relevantes del chat. Revisa las acciones antes de ejecutarlas.",
+    select: "Elige hasta 8 agentes",
+    enhance: "Mejorar las instrucciones con el historial",
+    preferenceError: "No se pudo guardar o cargar la preferencia.",
+    connecting: "Conectando",
+    listening: "Escuchando",
+    working: "Consultando agentes",
+    review: "Revisar acción",
+    sending: "Enviando",
+    ended: "Llamada finalizada",
+    prompt: "Instrucciones",
+    send: "Enviar instrucciones",
+    create: "Iniciar otro agente",
+    cancel: "Cancelar esta ejecución",
+    mute: "Silenciar",
+    unmute: "Activar micrófono",
+    end: "Colgar",
+    start: "Llamar",
+  },
   realtimeVoice: {
     actions: {
       narrate: "Leer respuestas en voz alta",
